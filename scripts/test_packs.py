@@ -115,6 +115,10 @@ class PackScriptsTest(unittest.TestCase):
             validated = validate_pack_file(owner_written)
             self.assertEqual(validated["meta"]["id"], "from-discussion")
 
+            unchecked = body.replace("- [x] 我已核对", "- [ ] 我已核对")
+            with self.assertRaises(ValueError):
+                ingest_submission(unchecked, packs_dir, allow_custom_id=True, discussion_number="14")
+
 
 if __name__ == "__main__":
     unittest.main()

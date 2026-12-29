@@ -38,6 +38,19 @@ def generate_auto_pack_id(payload: dict, discussion_number: str = "") -> str:
     return f"pack-{digest}"
 
 
+REQUIRED_CONFIRMATIONS = (
+    "我已核对全部消息内容,不含色情涉政或广告引流,后果自负",
+    "我同意将本语录包以 CC0-1.0 方式公开共享供社区玩家自由导入与使用",
+)
+
+
+def verify_confirmations(body: str) -> None:
+    for line in REQUIRED_CONFIRMATIONS:
+        pattern = re.compile(rf"(?im)^\s*-\s*\[x\]\s*{re.escape(line)}\s*$")
+        if not pattern.search(body):
+            raise ValueError(f"投稿正文缺少已勾选的确认项：{line}")
+
+
 def ingest_submission(
     body: str,
     packs_dir: Path,
@@ -45,6 +58,7 @@ def ingest_submission(
     allow_custom_id: bool = False,
     discussion_number: str = "",
 ) -> Path:
+    verify_confirmations(body)
     raw_text = extract_json_text(body)
     if len(raw_text.encode("utf-8")) > MAX_PACK_BYTES:
         raise ValueError("投稿语录包 JSON 超过 1 MiB 大小上限。")
