@@ -15,9 +15,8 @@ MAX_PACK_MESSAGES = 2000
 MAX_PACK_TAGS = 5
 PACK_ID_RE = re.compile(r"^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$")
 
-# Basic high-confidence abuse/spam keyword pre-check (case-insensitive).
+# Basic spam/ad/cheat promotion pre-check (case-insensitive).
 BLOCKED_PATTERNS = [
-    re.compile(r"(?:nmsl|cnm|sb玩意|操你妈|草泥马|滚蛋妈|你妈死了|死全家)", re.IGNORECASE),
     re.compile(r"(?:加v|加微|vx[:：\s]*[a-z0-9_-]{4,}|代练|陪玩接单|外挂|透视自瞄)", re.IGNORECASE),
 ]
 

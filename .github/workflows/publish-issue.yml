@@ -47,6 +47,9 @@ jobs:
         id: ingest
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           python -B -X utf8 scripts/ingest_issue.py --packs packs
           python -B -X utf8 scripts/validate_pack.py

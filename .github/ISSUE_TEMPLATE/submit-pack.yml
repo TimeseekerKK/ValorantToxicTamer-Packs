@@ -8,7 +8,7 @@ body:
     attributes:
       value: |
         欢迎投稿社区语录包！推荐先在 **ValorantToxicTamer 客户端 → 语录广场 → 投稿与分享** 中自动打包校验并复制 JSON。
-        请确保内容符合 [POLICY.md](../../blob/main/POLICY.md)：**仅收录文明整活、优雅回怼、稳心态与实用沟通语录，严禁脏话辱骂、人身攻击或广告引流**。
+        请确保内容符合 [POLICY.md](../../blob/main/POLICY.md)：不含色情涉政或广告引流，后果自负。
 
   - type: input
     id: pack_name
@@ -21,11 +21,11 @@ body:
   - type: input
     id: pack_id
     attributes:
-      label: 语录包 ID
-      description: 1-64 位小写字母、数字、连字符或下划线（与 JSON 中 meta.id 一致）
-      placeholder: 例如：gentle-comeback
+      label: 语录包 ID（仅维护者可自定义）
+      description: 仅仓库维护者可自定义 ID；其他投稿留空即可，审核入库时将强制自动生成唯一 ID
+      placeholder: 普通投稿请留空（自动生成）
     validations:
-      required: true
+      required: false
 
   - type: input
     id: author
@@ -74,7 +74,7 @@ body:
     attributes:
       label: 合规与授权确认
       options:
-        - label: 我已核对全部消息内容，不含脏话辱骂、人身攻击、地域黑、色情涉政或广告引流
+        - label: 我已核对全部消息内容,不含色情涉政或广告引流,后果自负
           required: true
         - label: 我同意将本语录包以 CC0-1.0 方式公开共享供社区玩家自由导入与使用
           required: true

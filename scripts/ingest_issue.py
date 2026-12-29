@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -28,7 +29,22 @@ def extract_json_text(issue_body: str) -> str:
     raise ValueError("未能从 Issue 正文中找到有效的语录包 JSON 内容，请确认已粘贴完整的 .vttpack.json 内容。")
 
 
-def ingest_issue(issue_body: str, packs_dir: Path) -> Path:
+def generate_auto_pack_id(payload: dict, issue_number: str = "") -> str:
+    canonical = json.dumps(payload.get("categories", []), ensure_ascii=False, sort_keys=True)
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:8]
+    digits = re.sub(r"[^0-9]", "", issue_number)
+    if digits:
+        return f"pack-{digits}-{digest}"
+    return f"pack-{digest}"
+
+
+def ingest_issue(
+    issue_body: str,
+    packs_dir: Path,
+    *,
+    allow_custom_id: bool = False,
+    issue_number: str = "",
+) -> Path:
     raw_text = extract_json_text(issue_body)
     if len(raw_text.encode("utf-8")) > MAX_PACK_BYTES:
         raise ValueError("投稿语录包 JSON 超过 1 MiB 大小上限。")
@@ -36,6 +52,10 @@ def ingest_issue(issue_body: str, packs_dir: Path) -> Path:
         payload = json.loads(raw_text)
     except json.JSONDecodeError as exc:
         raise ValueError(f"语录包 JSON 解析失败：{exc}") from exc
+
+    if isinstance(payload, dict) and isinstance(payload.get("meta"), dict):
+        if not allow_custom_id or not str(payload["meta"].get("id", "")).strip():
+            payload["meta"]["id"] = generate_auto_pack_id(payload, issue_number)
 
     normalized = validate_pack_payload(payload)
     if not normalized["meta"]["updated_at"]:
@@ -65,7 +85,17 @@ def main() -> int:
         print("Issue 正文为空。", file=sys.stderr)
         return 1
 
-    target = ingest_issue(body, args.packs)
+    issue_author = os.environ.get("ISSUE_AUTHOR", "").strip()
+    repo_owner = os.environ.get("REPO_OWNER", "").strip()
+    issue_number = os.environ.get("ISSUE_NUMBER", "").strip()
+    allow_custom_id = bool(issue_author and repo_owner and issue_author.casefold() == repo_owner.casefold())
+
+    target = ingest_issue(
+        body,
+        args.packs,
+        allow_custom_id=allow_custom_id,
+        issue_number=issue_number,
+    )
     pack = json.loads(target.read_text(encoding="utf-8"))
     gh_output = os.environ.get("GITHUB_OUTPUT")
     if gh_output:

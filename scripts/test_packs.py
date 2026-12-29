@@ -88,7 +88,7 @@ class PackScriptsTest(unittest.TestCase):
     def test_ingest_issue_extracts_json_from_issue_form(self) -> None:
         pack_json = json.dumps(sample_pack("from-issue"), ensure_ascii=False, indent=2)
         body = (
-            "### 语录包 ID\n\nfrom-issue\n\n"
+            "### 语录包 ID（仅维护者可自定义）\n\nfrom-issue\n\n"
             "### 语录包 JSON 内容\n\n```json\n"
             f"{pack_json}\n"
             "```\n\n"
@@ -96,9 +96,17 @@ class PackScriptsTest(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as tmp:
             packs_dir = Path(tmp) / "packs"
-            written = ingest_issue(body, packs_dir)
-            self.assertEqual(written.name, "from-issue.vttpack.json")
-            validated = validate_pack_file(written)
+            # Non-maintainer submissions always get an auto-generated ID.
+            auto_written = ingest_issue(body, packs_dir, allow_custom_id=False, issue_number="12")
+            self.assertTrue(auto_written.name.startswith("pack-12-"))
+            self.assertNotEqual(auto_written.name, "from-issue.vttpack.json")
+            auto_validated = validate_pack_file(auto_written)
+            self.assertTrue(auto_validated["meta"]["id"].startswith("pack-12-"))
+
+            # Maintainer submissions preserve custom ID.
+            owner_written = ingest_issue(body, packs_dir, allow_custom_id=True, issue_number="13")
+            self.assertEqual(owner_written.name, "from-issue.vttpack.json")
+            validated = validate_pack_file(owner_written)
             self.assertEqual(validated["meta"]["id"], "from-issue")
 
 
