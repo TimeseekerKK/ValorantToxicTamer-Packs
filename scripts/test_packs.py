@@ -1,4 +1,4 @@
-"""Unit tests for quote pack validation, index generation, and issue ingestion."""
+"""Unit tests for quote pack validation, index generation, and Discussion ingestion."""
 from __future__ import annotations
 
 import hashlib
@@ -11,7 +11,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from build_index import build_site
-from ingest_issue import ingest_issue
+from ingest_submission import ingest_submission
 from validate_pack import validate_pack_file, validate_pack_payload
 
 
@@ -85,29 +85,35 @@ class PackScriptsTest(unittest.TestCase):
             self.assertTrue((out_dir / ".nojekyll").is_file())
             self.assertTrue((out_dir / "index.html").is_file())
 
-    def test_ingest_issue_extracts_json_from_issue_form(self) -> None:
-        pack_json = json.dumps(sample_pack("from-issue"), ensure_ascii=False, indent=2)
+    def test_ingest_discussion_extracts_compact_and_pretty_json(self) -> None:
+        compact_json = json.dumps(sample_pack("from-discussion"), ensure_ascii=False)
         body = (
-            "### 语录包 ID（仅维护者可自定义）\n\nfrom-issue\n\n"
-            "### 语录包 JSON 内容\n\n```json\n"
-            f"{pack_json}\n"
-            "```\n\n"
-            "### 合规与授权确认\n\n- [x] 已确认\n"
+            "## 语录包信息\n\n"
+            "- 名称：优雅示例包\n"
+            "- 作者：TimeseekerKK\n\n"
+            "## 合规与授权确认\n\n"
+            "- [x] 我已核对全部消息内容,不含色情涉政或广告引流,后果自负\n"
+            "- [x] 我同意将本语录包以 CC0-1.0 方式公开共享供社区玩家自由导入与使用\n\n"
+            "## 语录包 JSON 内容\n\n```json\n"
+            f"{compact_json}\n"
+            "```\n"
         )
         with tempfile.TemporaryDirectory() as tmp:
             packs_dir = Path(tmp) / "packs"
-            # Non-maintainer submissions always get an auto-generated ID.
-            auto_written = ingest_issue(body, packs_dir, allow_custom_id=False, issue_number="12")
-            self.assertTrue(auto_written.name.startswith("pack-12-"))
-            self.assertNotEqual(auto_written.name, "from-issue.vttpack.json")
+            auto_written = ingest_submission(
+                body, packs_dir, allow_custom_id=False, discussion_number="12"
+            )
+            self.assertTrue(auto_written.name.startswith("pack-d12-"))
+            self.assertNotEqual(auto_written.name, "from-discussion.vttpack.json")
             auto_validated = validate_pack_file(auto_written)
-            self.assertTrue(auto_validated["meta"]["id"].startswith("pack-12-"))
+            self.assertTrue(auto_validated["meta"]["id"].startswith("pack-d12-"))
 
-            # Maintainer submissions preserve custom ID.
-            owner_written = ingest_issue(body, packs_dir, allow_custom_id=True, issue_number="13")
-            self.assertEqual(owner_written.name, "from-issue.vttpack.json")
+            owner_written = ingest_submission(
+                body, packs_dir, allow_custom_id=True, discussion_number="13"
+            )
+            self.assertEqual(owner_written.name, "from-discussion.vttpack.json")
             validated = validate_pack_file(owner_written)
-            self.assertEqual(validated["meta"]["id"], "from-issue")
+            self.assertEqual(validated["meta"]["id"], "from-discussion")
 
 
 if __name__ == "__main__":

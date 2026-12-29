@@ -1,12 +1,12 @@
-name: Publish approved pack submission
+name: Publish approved Discussion pack
 
 on:
-  issues:
+  discussion:
     types: [labeled]
 
 permissions:
   contents: write
-  issues: write
+  discussions: write
   pages: write
   id-token: write
 
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   ingest:
-    if: github.event.label.name == 'approved' && github.event.issue.state == 'open'
+    if: github.event.label.name == 'approved'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -43,24 +43,23 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Extract and validate pack from issue
+      - name: Extract and validate pack from Discussion
         id: ingest
         env:
-          ISSUE_BODY: ${{ github.event.issue.body }}
-          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          SUBMISSION_BODY: ${{ github.event.discussion.body }}
+          SUBMISSION_AUTHOR: ${{ github.event.discussion.user.login }}
           REPO_OWNER: ${{ github.repository_owner }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          DISCUSSION_NUMBER: ${{ github.event.discussion.number }}
         run: |
-          python -B -X utf8 scripts/ingest_issue.py --packs packs
+          python -B -X utf8 scripts/ingest_submission.py --packs packs
           python -B -X utf8 scripts/validate_pack.py
 
       - name: Commit and push pack to main
         id: commit
         env:
           PACK_ID: ${{ steps.ingest.outputs.pack_id }}
-          PACK_NAME: ${{ steps.ingest.outputs.pack_name }}
           PACK_PATH: ${{ steps.ingest.outputs.pack_path }}
-          ISSUE_NUM: ${{ github.event.issue.number }}
+          DISCUSSION_NUM: ${{ github.event.discussion.number }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -68,32 +67,43 @@ jobs:
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            git commit -m "feat(packs): publish ${PACK_ID} (#${ISSUE_NUM})"
+            git commit -m "feat(packs): publish ${PACK_ID} (discussion #${DISCUSSION_NUM})"
             git push origin main
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Comment and close approved issue
+      - name: Comment approval status on Discussion
         if: success()
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          ISSUE_NUM: ${{ github.event.issue.number }}
+          DISCUSSION_ID: ${{ github.event.discussion.node_id }}
           PACK_ID: ${{ steps.ingest.outputs.pack_id }}
           PACK_NAME: ${{ steps.ingest.outputs.pack_name }}
         run: |
-          gh issue comment "$ISSUE_NUM" --repo "$REPO" --body "语录包 **${PACK_NAME}** (\`${PACK_ID}\`) 已通过校验并自动合入 \`packs/${PACK_ID}.vttpack.json\`，正在同步发布到 GitHub Pages，稍后在软件「语录广场」点击刷新即可看到！"
-          gh issue close "$ISSUE_NUM" --repo "$REPO" --reason completed
+          BODY="语录包 **${PACK_NAME}** (\`${PACK_ID}\`) 已通过校验并自动合入 \`packs/${PACK_ID}.vttpack.json\`，正在同步发布到 GitHub Pages，稍后在软件「语录广场」点击刷新即可看到！"
+          gh api graphql \
+            -f query='mutation($id: ID!, $body: String!) { addDiscussionComment(input: { discussionId: $id, body: $body }) { comment { url } } }' \
+            -f id="$DISCUSSION_ID" \
+            -f body="$BODY"
 
-      - name: Comment validation error on failure
+      - name: Comment error and remove approved label on failure
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          ISSUE_NUM: ${{ github.event.issue.number }}
+          DISCUSSION_ID: ${{ github.event.discussion.node_id }}
+          LABEL_ID: ${{ github.event.label.node_id }}
         run: |
-          gh issue comment "$ISSUE_NUM" --repo "$REPO" --body "自动校验或合入失败，请点击本次 Actions 运行日志排查格式、大小或内容规范问题，修正后重新打上 \`approved\` 标签。"
-          gh issue edit "$ISSUE_NUM" --repo "$REPO" --remove-label approved || true
+          BODY="自动校验或合入失败，请点击本次 Actions 运行日志排查 JSON 格式、大小或合规问题，修正后重新打上 \`approved\` 标签。"
+          gh api graphql \
+            -f query='mutation($id: ID!, $body: String!) { addDiscussionComment(input: { discussionId: $id, body: $body }) { comment { url } } }' \
+            -f id="$DISCUSSION_ID" \
+            -f body="$BODY" || true
+          if [[ -n "$LABEL_ID" ]]; then
+            gh api graphql \
+              -f query='mutation($id: ID!, $labelId: ID!) { removeLabelsFromLabelable(input: { labelableId: $id, labelIds: [$labelId] }) { clientMutationId } }' \
+              -f id="$DISCUSSION_ID" \
+              -f labelId="$LABEL_ID" || true
+          fi
 
   deploy:
     needs: ingest
