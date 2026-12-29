@@ -63,9 +63,9 @@ def build_site(packs_dir: Path, out_dir: Path) -> dict:
         for cat in categories:
             for msg in cat["messages"]:
                 samples.append(msg)
-                if len(samples) >= 3:
+                if len(samples) >= 7:
                     break
-            if len(samples) >= 3:
+            if len(samples) >= 7:
                 break
 
         entries.append(

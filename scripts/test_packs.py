@@ -30,8 +30,18 @@ def sample_pack(pack_id: str = "demo-pack") -> dict:
             "license": "CC0-1.0",
         },
         "categories": [
-            {"name": "优雅回怼", "messages": ["你这枪法很有艺术感", "别急，下把看你发挥"]},
-            {"name": "整活玩梗", "messages": ["经济局全靠信仰"]},
+            {
+                "name": "优雅回怼",
+                "messages": [
+                    "你这枪法很有艺术感",
+                    "别急，下把看你发挥",
+                    "听君一席话如听一席话",
+                    "这波我给满分",
+                    "先冷静两回合",
+                    "观战视角确实清楚",
+                ],
+            },
+            {"name": "整活玩梗", "messages": ["经济局全靠信仰", "鼠标垫太滑了"]},
         ],
         "recommended_wheel": ["优雅回怼", "整活玩梗"],
     }
@@ -71,7 +81,7 @@ class PackScriptsTest(unittest.TestCase):
             raw = copied.read_bytes()
             self.assertEqual(entry["size"], len(raw))
             self.assertEqual(entry["sha256"], f"sha256:{hashlib.sha256(raw).hexdigest()}")
-            self.assertEqual(len(entry["sample_messages"]), 3)
+            self.assertEqual(len(entry["sample_messages"]), 7)
             self.assertTrue((out_dir / ".nojekyll").is_file())
             self.assertTrue((out_dir / "index.html").is_file())
 
