@@ -64,7 +64,8 @@ body:
     id: pack_json
     attributes:
       label: 语录包 JSON 内容
-      description: 请直接粘贴从客户端复制的完整 .vttpack.json 内容（维护者打上 approved 标签后 Actions 将自动解析并发布）
+      description: 小语录包已由客户端自动填好；若下方输入框为空，请直接点击输入框按 Ctrl + V 粘贴（客户端已为你自动复制），审核打上 approved 标签后自动发布
+      placeholder: 若此处为空，请点击本框并按 Ctrl + V 粘贴客户端已复制的语录包内容
       render: json
     validations:
       required: true
