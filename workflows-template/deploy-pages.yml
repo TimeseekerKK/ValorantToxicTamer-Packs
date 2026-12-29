@@ -1,0 +1,53 @@
+name: Deploy quote packs to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packs/**'
+      - 'scripts/build_index.py'
+      - 'scripts/validate_pack.py'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run unit tests and validate packs
+        run: |
+          python -B -X utf8 -m unittest -v scripts/test_packs.py
+          python -B -X utf8 scripts/validate_pack.py
+      - name: Build static Pages output
+        run: python -B -X utf8 scripts/build_index.py --packs packs --out dist
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

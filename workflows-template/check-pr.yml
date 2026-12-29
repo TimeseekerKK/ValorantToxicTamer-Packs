@@ -1,0 +1,24 @@
+name: Validate quote packs
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run pack script unit tests
+        run: python -B -X utf8 -m unittest -v scripts/test_packs.py
+      - name: Validate all quote packs
+        run: python -B -X utf8 scripts/validate_pack.py
+      - name: Dry-run GitHub Pages index build
+        run: python -B -X utf8 scripts/build_index.py --packs packs --out dist

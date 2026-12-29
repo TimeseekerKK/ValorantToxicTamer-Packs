@@ -1,0 +1,102 @@
+name: Publish approved pack submission
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish-submission
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    if: github.event.label.name == 'approved' && github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - name: Verify approver has repository write permission
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SENDER: ${{ github.event.sender.login }}
+        run: |
+          perm=$(gh api "repos/${REPO}/collaborators/${SENDER}/permission" --jq '.permission')
+          echo "Approver permission: ${perm}"
+          if [[ "$perm" != "admin" && "$perm" != "maintain" && "$perm" != "write" ]]; then
+            echo "Only repository maintainers can approve submissions." >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Extract and validate pack from issue
+        id: ingest
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          python -B -X utf8 scripts/ingest_issue.py --packs packs
+          python -B -X utf8 scripts/validate_pack.py
+
+      - name: Commit and push pack to main
+        id: commit
+        env:
+          PACK_ID: ${{ steps.ingest.outputs.pack_id }}
+          PACK_NAME: ${{ steps.ingest.outputs.pack_name }}
+          PACK_PATH: ${{ steps.ingest.outputs.pack_path }}
+          ISSUE_NUM: ${{ github.event.issue.number }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$PACK_PATH"
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "feat(packs): publish ${PACK_ID} (#${ISSUE_NUM})"
+            git push origin main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Comment and close approved issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUM: ${{ github.event.issue.number }}
+          PACK_ID: ${{ steps.ingest.outputs.pack_id }}
+          PACK_NAME: ${{ steps.ingest.outputs.pack_name }}
+        run: |
+          gh issue comment "$ISSUE_NUM" --repo "$REPO" --body "语录包 **${PACK_NAME}** (\`${PACK_ID}\`) 已通过校验并自动合入 \`packs/${PACK_ID}.vttpack.json\`，正在同步发布到 GitHub Pages，稍后在软件「语录广场」点击刷新即可看到！"
+          gh issue close "$ISSUE_NUM" --repo "$REPO" --reason completed
+
+      - name: Comment validation error on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUM: ${{ github.event.issue.number }}
+        run: |
+          gh issue comment "$ISSUE_NUM" --repo "$REPO" --body "自动校验或合入失败，请点击本次 Actions 运行日志排查格式、大小或内容规范问题，修正后重新打上 \`approved\` 标签。"
+          gh issue edit "$ISSUE_NUM" --repo "$REPO" --remove-label approved || true
+
+  deploy:
+    needs: ingest
+    if: needs.ingest.outputs.changed == 'true'
+    uses: ./.github/workflows/deploy-pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
