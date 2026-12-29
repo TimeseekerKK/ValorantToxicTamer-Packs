@@ -119,6 +119,17 @@ class PackScriptsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ingest_submission(unchecked, packs_dir, allow_custom_id=True, discussion_number="14")
 
+            # Tolerate leftover placeholder hint line inside the json code fence.
+            messy_body = body.replace(
+                f"```json\n{compact_json}",
+                f"```json\n请删除本行并按 Ctrl + V 粘贴客户端已复制的语录包 JSON 内容\n{compact_json}\n大佬求过审",
+            )
+            messy_written = ingest_submission(
+                messy_body, packs_dir, allow_custom_id=False, discussion_number="15"
+            )
+            self.assertTrue(messy_written.name.startswith("pack-d15-"))
+            validate_pack_file(messy_written)
+
 
 if __name__ == "__main__":
     unittest.main()

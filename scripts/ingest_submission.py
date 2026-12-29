@@ -20,12 +20,11 @@ def extract_json_text(body: str) -> str:
     section_match = SECTION_RE.search(body)
     scope = section_match.group(1).strip() if section_match else body.strip()
     fence_match = FENCE_RE.search(scope)
-    if fence_match:
-        return fence_match.group(1).strip()
-    start = scope.find("{")
-    end = scope.rfind("}")
+    candidate = fence_match.group(1).strip() if fence_match else scope
+    start = candidate.find("{")
+    end = candidate.rfind("}")
     if start != -1 and end != -1 and end > start:
-        return scope[start : end + 1].strip()
+        return candidate[start : end + 1].strip()
     raise ValueError("未能从 Discussion 正文中找到有效的语录包 JSON 内容，请确认已粘贴完整的 .vttpack.json 内容。")
 
 
